@@ -75,6 +75,12 @@ const tether = {
   maxLength: 320,
 };
 
+const sterilization = {
+  active: false,
+  progress: 0,
+  duration: 4.0,
+};
+
 const scenery = {
   gearAngle: 0,
   islands: [
@@ -120,6 +126,8 @@ function resetGame() {
 
   tether.attached = false;
   tether.length = 0;
+  sterilization.active = false;
+  sterilization.progress = 0;
 
   harpoons = [];
   enemies = [];
@@ -465,14 +473,30 @@ function update(dt) {
     }
   }
 
-  if (carryingTray && Math.hypot(player.x - autoclave.x, player.y - autoclave.y) < 52) {
+  if (carryingTray && !sterilization.active && Math.hypot(player.x - autoclave.x, player.y - autoclave.y) < 52) {
     carryingTray = false;
-    const pts = Math.round(50 * zone.scoreMult);
-    score += pts;
-    steam = Math.min(100, steam + 20);
-    spawnParticles(autoclave.x, autoclave.y, "#2ee59d", 16);
-    floatingTexts.push({ x: autoclave.x, y: autoclave.y + 42, text: `STERILIZED! +${pts}`, color: "#2ee59d", life: 1.1 });
-    syncHud();
+    sterilization.active = true;
+    sterilization.progress = 0;
+    spawnParticles(autoclave.x, autoclave.y, "#5ce1e6", 12);
+    floatingTexts.push({ x: autoclave.x, y: autoclave.y + 42, text: "STERILIZING...", color: "#5ce1e6", life: 1.0 });
+  }
+
+  if (sterilization.active) {
+    const inSafeBand = steam >= 30 && steam <= 75;
+    if (inSafeBand) {
+      sterilization.progress += dt;
+      if (sterilization.progress >= sterilization.duration) {
+        sterilization.active = false;
+        sterilization.progress = 0;
+        const pts = Math.round(100 * zone.scoreMult);
+        score += pts;
+        spawnParticles(autoclave.x, autoclave.y, "#2ee59d", 20);
+        floatingTexts.push({ x: autoclave.x, y: autoclave.y + 42, text: `CYCLE COMPLETE! +${pts}`, color: "#2ee59d", life: 1.2 });
+        syncHud();
+      }
+    } else {
+      sterilization.progress = Math.max(0, sterilization.progress - dt * 1.2);
+    }
   }
 
   for (let i = particles.length - 1; i >= 0; i--) {
@@ -695,6 +719,22 @@ function draw() {
   ctx.strokeStyle = chamberColor;
   ctx.lineWidth = 1.5;
   ctx.strokeRect(-20, -14, 40, 28);
+
+  // Sterilization cycle progress bar inside chamber
+  if (sterilization.active) {
+    const ratio = Math.min(1, sterilization.progress / sterilization.duration);
+    const inSafe = steam >= 30 && steam <= 75;
+    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+    ctx.fillRect(-18, 6, 36, 6);
+    ctx.fillStyle = inSafe ? "#2ee59d" : "#ff3b4e";
+    ctx.fillRect(-18, 6, 36 * ratio, 6);
+    if (!inSafe) {
+      ctx.fillStyle = "#ff3b4e";
+      ctx.font = "bold 10px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("HOLD 30-75%", 0, 38);
+    }
+  }
 
   // Pressure gauge dial, safe band (30-75%), red warning zones (<20%, >80%) & needle
   ctx.fillStyle = "#121528";
