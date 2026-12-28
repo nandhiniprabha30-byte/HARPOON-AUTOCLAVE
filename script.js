@@ -38,16 +38,30 @@ let spawnTimer = 0;
 let valveTimer = 0;
 let shake = 0;
 
+const GRAVITY = 1150;
+const JUMP_VEL = -520;
+const MOVE_SPEED = 290;
+
 const player = {
   x: 160,
-  y: H / 2,
+  y: H - 80,
   vx: 0,
   vy: 0,
   r: 20,
   angle: 0,
   invuln: 0,
   cooldown: 0,
+  onGround: false,
 };
+
+const platforms = [
+  { x: 0, y: H - 36, w: W, h: 36 }, // Main cloud-deck floor
+  { x: 110, y: H - 150, w: 180, h: 18 },
+  { x: 370, y: H - 230, w: 190, h: 18 },
+  { x: 640, y: H - 165, w: 180, h: 18 },
+  { x: 220, y: H - 330, w: 170, h: 18 },
+  { x: 540, y: H - 350, w: 170, h: 18 },
+];
 
 let harpoons = [];
 let enemies = [];
@@ -72,11 +86,12 @@ function resetGame() {
   shake = 0;
 
   player.x = 160;
-  player.y = H / 2;
+  player.y = H - 80;
   player.vx = 0;
   player.vy = 0;
   player.invuln = 0;
   player.cooldown = 0;
+  player.onGround = false;
 
   harpoons = [];
   enemies = [];
@@ -172,23 +187,36 @@ function update(dt) {
   if (shake > 0) shake = Math.max(0, shake - 28 * dt);
 
   let mx = 0;
-  let my = 0;
-  if (keys.has("KeyW") || keys.has("ArrowUp")) my -= 1;
-  if (keys.has("KeyS") || keys.has("ArrowDown")) my += 1;
   if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
   if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;
 
-  if (mx !== 0 || my !== 0) {
-    const len = Math.hypot(mx, my);
-    mx /= len;
-    my /= len;
+  player.vx += (mx * MOVE_SPEED - player.vx) * Math.min(1, dt * 12);
+  if ((keys.has("KeyW") || keys.has("ArrowUp")) && player.onGround) {
+    player.vy = JUMP_VEL;
+    player.onGround = false;
+    spawnParticles(player.x, player.y + player.r, "#f3c677", 6);
   }
 
-  const accel = 260;
-  player.vx += (mx * accel - player.vx) * Math.min(1, dt * 8);
-  player.vy += (my * accel - player.vy) * Math.min(1, dt * 8);
+  player.vy += GRAVITY * dt;
+
+  // Horizontal movement
   player.x = Math.max(player.r + 10, Math.min(W - player.r - 10, player.x + player.vx * dt));
-  player.y = Math.max(player.r + 10, Math.min(H - player.r - 10, player.y + player.vy * dt));
+
+  // Vertical movement & platform collisions
+  const prevBottom = player.y + player.r;
+  player.y += player.vy * dt;
+  player.onGround = false;
+
+  for (const plat of platforms) {
+    const withinX = player.x + player.r * 0.7 > plat.x && player.x - player.r * 0.7 < plat.x + plat.w;
+    if (withinX && player.vy >= 0 && prevBottom <= plat.y + 6 && player.y + player.r >= plat.y) {
+      player.y = plat.y - player.r;
+      player.vy = 0;
+      player.onGround = true;
+      break;
+    }
+  }
+
   player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
 
   spawnTimer -= dt;
@@ -306,6 +334,16 @@ function draw() {
   }
 
   // Brass steam valves
+  for (const plat of platforms) {
+    ctx.fillStyle = "#261f38";
+    ctx.strokeStyle = "#c99746";
+    ctx.lineWidth = 2;
+    ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+    ctx.strokeRect(plat.x, plat.y, plat.w, plat.h);
+    ctx.fillStyle = "rgba(243, 198, 119, 0.2)";
+    ctx.fillRect(plat.x, plat.y, plat.w, 4);
+  }
+
   for (const v of valves) {
     const glow = 1 + Math.sin(v.pulse) * 0.15;
     ctx.save();
