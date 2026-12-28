@@ -575,6 +575,36 @@ function update(dt) {
     }
   }
 
+  // Continuous dock pipe steam & high-pressure autoclave steam puffs
+  if (Math.random() < dt * 7) {
+    for (const plat of platforms) {
+      if (plat.pipe) {
+        particles.push({
+          x: plat.x + plat.w - 21,
+          y: plat.y - 20,
+          vx: (Math.random() - 0.5) * 16,
+          vy: -28 - Math.random() * 24,
+          life: 0.7,
+          maxLife: 0.7,
+          r: 3 + Math.random() * 3,
+          color: "rgba(246, 239, 226, 0.55)",
+        });
+      }
+    }
+  }
+  if (steam > 75 && Math.random() < dt * 10) {
+    particles.push({
+      x: autoclave.x + (Math.random() - 0.5) * 12,
+      y: autoclave.y - 46,
+      vx: (Math.random() - 0.5) * 24,
+      vy: -40 - Math.random() * 25,
+      life: 0.55,
+      maxLife: 0.55,
+      r: 3 + Math.random() * 3,
+      color: steam > 80 ? "#ff5c6c" : "#f3c677",
+    });
+  }
+
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.x += p.vx * dt;
@@ -649,7 +679,15 @@ function draw() {
         ctx.lineTo(Math.cos(a) * 16, Math.sin(a) * 16);
         ctx.stroke();
       }
-      ctx.restore();
+      // Pressure warning border pulse (<20% or >80%)
+  if (state === "playing" && (steam < 20 || steam > 80)) {
+    const warnAlpha = 0.18 + 0.16 * Math.sin(elapsed * 9);
+    ctx.strokeStyle = `rgba(255, 59, 78, ${warnAlpha})`;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, W - 10, H - 10);
+  }
+
+  ctx.restore();
     }
     if (plat.pipe) {
       ctx.fillStyle = "#4d3826";
@@ -679,7 +717,15 @@ function draw() {
     ctx.strokeRect(-tr.w / 2, -tr.h / 2, tr.w, tr.h);
     ctx.fillStyle = "#2ee59d";
     ctx.fillRect(-4, -3, 8, 6);
-    ctx.restore();
+    // Pressure warning border pulse (<20% or >80%)
+  if (state === "playing" && (steam < 20 || steam > 80)) {
+    const warnAlpha = 0.18 + 0.16 * Math.sin(elapsed * 9);
+    ctx.strokeStyle = `rgba(255, 59, 78, ${warnAlpha})`;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, W - 10, H - 10);
+  }
+
+  ctx.restore();
   }
 
   for (const v of valves) {
@@ -698,7 +744,15 @@ function draw() {
     ctx.moveTo(0, -v.r);
     ctx.lineTo(0, v.r);
     ctx.stroke();
-    ctx.restore();
+    // Pressure warning border pulse (<20% or >80%)
+  if (state === "playing" && (steam < 20 || steam > 80)) {
+    const warnAlpha = 0.18 + 0.16 * Math.sin(elapsed * 9);
+    ctx.strokeStyle = `rgba(255, 59, 78, ${warnAlpha})`;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, W - 10, H - 10);
+  }
+
+  ctx.restore();
   }
 
   // Harpoons
@@ -719,7 +773,15 @@ function draw() {
     ctx.lineTo(6, 5);
     ctx.closePath();
     ctx.fill();
-    ctx.restore();
+    // Pressure warning border pulse (<20% or >80%)
+  if (state === "playing" && (steam < 20 || steam > 80)) {
+    const warnAlpha = 0.18 + 0.16 * Math.sin(elapsed * 9);
+    ctx.strokeStyle = `rgba(255, 59, 78, ${warnAlpha})`;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, W - 10, H - 10);
+  }
+
+  ctx.restore();
   }
 
   // Sky-whales & Clockwork mines
@@ -761,19 +823,29 @@ function draw() {
       ctx.arc(-e.r * 0.45, -3, 3, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.restore();
+    // Pressure warning border pulse (<20% or >80%)
+  if (state === "playing" && (steam < 20 || steam > 80)) {
+    const warnAlpha = 0.18 + 0.16 * Math.sin(elapsed * 9);
+    ctx.strokeStyle = `rgba(255, 59, 78, ${warnAlpha})`;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, W - 10, H - 10);
+  }
+
+  ctx.restore();
   }
 
   // Central Autoclave Machine: Sterilization Chamber, Pressure Gauge & Steam Valves
   if (tether.attached) {
+    ctx.save();
     ctx.strokeStyle = "#5ce1e6";
     ctx.lineWidth = 3;
-    ctx.setLineDash([6, 4]);
+    ctx.setLineDash([8, 5]);
+    ctx.lineDashOffset = -elapsed * 48;
     ctx.beginPath();
     ctx.moveTo(autoclave.x, autoclave.y);
     ctx.lineTo(player.x, player.y);
     ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.restore();
   }
 
   ctx.save();
@@ -786,7 +858,14 @@ function draw() {
   ctx.fillRect(-38, -26, 76, 52);
   ctx.strokeRect(-38, -26, 76, 52);
 
-  // Chamber viewport glow tied to steam pressure
+  // Chamber viewport glow tied to steam pressure + sterilization aura
+  if (sterilization.active) {
+    const aura = 0.2 + 0.15 * Math.sin(elapsed * 8);
+    ctx.fillStyle = `rgba(46, 229, 157, ${aura})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 48, 0, Math.PI * 2);
+    ctx.fill();
+  }
   const chamberColor = steam < 25 ? "#ff5c6c" : tether.attached ? "#5ce1e6" : "#ffae38";
   ctx.fillStyle = chamberColor;
   ctx.globalAlpha = 0.25 + (steam / 100) * 0.55;
@@ -865,7 +944,23 @@ function draw() {
     ctx.moveTo(0, -9);
     ctx.lineTo(0, 9);
     ctx.stroke();
-    ctx.restore();
+    // Pressure warning border pulse (<20% or >80%)
+  if (state === "playing" && (steam < 20 || steam > 80)) {
+    const warnAlpha = 0.18 + 0.16 * Math.sin(elapsed * 9);
+    ctx.strokeStyle = `rgba(255, 59, 78, ${warnAlpha})`;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, W - 10, H - 10);
+  }
+
+  ctx.restore();
+  }
+
+  // Pressure warning border pulse (<20% or >80%)
+  if (state === "playing" && (steam < 20 || steam > 80)) {
+    const warnAlpha = 0.18 + 0.16 * Math.sin(elapsed * 9);
+    ctx.strokeStyle = `rgba(255, 59, 78, ${warnAlpha})`;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, W - 10, H - 10);
   }
 
   ctx.restore();
@@ -895,7 +990,15 @@ function draw() {
     ctx.beginPath();
     ctx.arc(0, 0, 5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
+    // Pressure warning border pulse (<20% or >80%)
+  if (state === "playing" && (steam < 20 || steam > 80)) {
+    const warnAlpha = 0.18 + 0.16 * Math.sin(elapsed * 9);
+    ctx.strokeStyle = `rgba(255, 59, 78, ${warnAlpha})`;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, W - 10, H - 10);
+  }
+
+  ctx.restore();
   }
 
   // Player (Brass Autoclave Skiff)
@@ -926,7 +1029,15 @@ function draw() {
       ctx.fillRect(-10, -26, 20, 10);
       ctx.strokeRect(-10, -26, 20, 10);
     }
-    ctx.restore();
+    // Pressure warning border pulse (<20% or >80%)
+  if (state === "playing" && (steam < 20 || steam > 80)) {
+    const warnAlpha = 0.18 + 0.16 * Math.sin(elapsed * 9);
+    ctx.strokeStyle = `rgba(255, 59, 78, ${warnAlpha})`;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, W - 10, H - 10);
+  }
+
+  ctx.restore();
   }
 
   for (const p of particles) {
@@ -964,6 +1075,14 @@ function draw() {
     ctx.font = "bold 12px Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(guide, W / 2, 27);
+  }
+
+  // Pressure warning border pulse (<20% or >80%)
+  if (state === "playing" && (steam < 20 || steam > 80)) {
+    const warnAlpha = 0.18 + 0.16 * Math.sin(elapsed * 9);
+    ctx.strokeStyle = `rgba(255, 59, 78, ${warnAlpha})`;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, W - 10, H - 10);
   }
 
   ctx.restore();
