@@ -26,6 +26,79 @@ const levelBtns = document.querySelectorAll(".level-btn");
 const W = canvas.width;
 const H = canvas.height;
 
+// Original Web Audio API Synthesizer for Steampunk SFX
+let audioCtx = null;
+function playSound(type) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === "valveUp") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(640, now + 0.14);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    } else if (type === "valveDown") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(160, now + 0.18);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    } else if (type === "tetherAttach") {
+      osc.type = "square";
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.setValueAtTime(440, now + 0.05);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    } else if (type === "tetherRelease") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(380, now);
+      osc.frequency.exponentialRampToValueAtTime(190, now + 0.1);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      osc.start(now);
+      osc.stop(now + 0.1);
+    } else if (type === "harpoon") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.12);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    } else if (type === "success") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.setValueAtTime(554, now + 0.09);
+      osc.frequency.setValueAtTime(659, now + 0.18);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      osc.start(now);
+      osc.stop(now + 0.35);
+    } else if (type === "fail") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(75, now + 0.32);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      osc.start(now);
+      osc.stop(now + 0.32);
+    }
+  } catch (_) {}
+}
+
 const ZONES = {
   1: { name: "Cloudbank Drift", skyTop: "#1f2a48", skyBot: "#0e1528", speedMult: 1, mineChance: 0.22, scoreMult: 1 },
   2: { name: "Aether Storm", skyTop: "#2b2147", skyBot: "#120e24", speedMult: 1.25, mineChance: 0.32, scoreMult: 1.5 },
@@ -267,11 +340,13 @@ function triggerValve(side) {
   const vy = autoclave.y;
   if (side < 0) {
     steam = Math.min(100, steam + 20);
+    playSound("valveUp");
     spawnParticles(vx, vy, "#5ce1e6", 14);
     floatingTexts.push({ x: vx, y: vy - 18, text: "+20% STEAM", color: "#5ce1e6", life: 0.9 });
   } else {
     steam = Math.max(0, steam - 15);
     player.cooldown = 0;
+    playSound("valveDown");
     spawnParticles(vx, vy, "#ffae38", 14);
     floatingTexts.push({ x: vx, y: vy - 18, text: "VENTED!", color: "#ffae38", life: 0.9 });
   }
@@ -292,6 +367,7 @@ function fireHarpoon() {
   });
   steam = Math.max(0, steam - 8);
   player.cooldown = 0.22;
+  playSound("harpoon");
   spawnParticles(player.x + Math.cos(angle) * 22, player.y + Math.sin(angle) * 22, "#5ce1e6", 6);
   for (let i = floatingTexts.length - 1; i >= 0; i--) {
     const ft = floatingTexts[i];
@@ -561,6 +637,7 @@ function update(dt) {
         sterilization.progress = 0;
         const pts = Math.round(100 * zone.scoreMult);
         score += pts;
+        playSound("success");
         spawnParticles(autoclave.x, autoclave.y, "#2ee59d", 20);
         floatingTexts.push({ x: autoclave.x, y: autoclave.y + 42, text: `CYCLE COMPLETE! +${pts}`, color: "#2ee59d", life: 1.2 });
         syncHud();
@@ -1001,11 +1078,12 @@ function draw() {
   ctx.restore();
   }
 
-  // Player (Brass Autoclave Skiff)
+  // Player (Brass Autoclave Skiff) with smooth bobbing & velocity tilt
   if (player.invuln <= 0 || Math.floor(player.invuln * 12) % 2 === 0) {
+    const bob = player.onGround ? Math.sin(elapsed * 5) * 1.5 : 0;
     ctx.save();
-    ctx.translate(player.x, player.y);
-    ctx.rotate(player.angle);
+    ctx.translate(player.x, player.y + bob);
+    ctx.rotate(player.angle + (player.vx / MOVE_SPEED) * 0.08);
 
     ctx.fillStyle = "#c99746";
     ctx.fillRect(10, -4, 18, 8);
@@ -1090,6 +1168,7 @@ function draw() {
 
 function endGame(reason = "BOILER BREACHED") {
   state = "gameover";
+  playSound("fail");
   overlayTitle.textContent = reason;
   overlaySubtitle.innerHTML = `Final Score: <strong>${score}</strong> &middot; Zone: <strong>${ZONES[selectedLevel].name}</strong>`;
   menuView.classList.add("hidden");
@@ -1183,8 +1262,10 @@ window.addEventListener("keydown", (e) => {
     tether.attached = !tether.attached;
     if (tether.attached) {
       tether.length = Math.min(tether.maxLength, Math.max(90, Math.hypot(player.x - autoclave.x, player.y - autoclave.y)));
+      playSound("tetherAttach");
       spawnParticles(player.x, player.y, "#5ce1e6", 8);
     } else {
+      playSound("tetherRelease");
       spawnParticles(player.x, player.y, "#f3c677", 6);
     }
   }
