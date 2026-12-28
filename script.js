@@ -88,6 +88,7 @@ let harpoons = [];
 let enemies = [];
 let valves = [];
 let particles = [];
+let floatingTexts = [];
 let clouds = Array.from({ length: 16 }, () => ({
   x: Math.random() * W,
   y: Math.random() * H,
@@ -121,6 +122,14 @@ function resetGame() {
   enemies = [];
   valves = [];
   particles = [];
+  floatingTexts = [];
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 28 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
+  }
+
   syncHud();
 }
 
@@ -175,6 +184,23 @@ function spawnValve() {
   });
 }
 
+function triggerValve(side) {
+  if (state !== "playing") return;
+  const vx = autoclave.x + side;
+  const vy = autoclave.y;
+  if (side < 0) {
+    steam = Math.min(100, steam + 20);
+    spawnParticles(vx, vy, "#5ce1e6", 14);
+    floatingTexts.push({ x: vx, y: vy - 18, text: "+20% STEAM", color: "#5ce1e6", life: 0.9 });
+  } else {
+    steam = Math.max(0, steam - 15);
+    player.cooldown = 0;
+    spawnParticles(vx, vy, "#ffae38", 14);
+    floatingTexts.push({ x: vx, y: vy - 18, text: "VENTED!", color: "#ffae38", life: 0.9 });
+  }
+  syncHud();
+}
+
 function fireHarpoon() {
   if (state !== "playing" || player.cooldown > 0 || steam < 8) return;
   const angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
@@ -190,6 +216,13 @@ function fireHarpoon() {
   steam = Math.max(0, steam - 8);
   player.cooldown = 0.22;
   spawnParticles(player.x + Math.cos(angle) * 22, player.y + Math.sin(angle) * 22, "#5ce1e6", 6);
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 28 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
+  }
+
   syncHud();
 }
 
@@ -323,7 +356,14 @@ function update(dt) {
           spawnParticles(e.x, e.y, e.kind === "mine" ? "#ff5c6c" : "#5ce1e6", 14);
           enemies.splice(i, 1);
           destroyed = true;
-          syncHud();
+          for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 28 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
+  }
+
+  syncHud();
         }
         break;
       }
@@ -336,7 +376,14 @@ function update(dt) {
       shake = 10;
       spawnParticles(player.x, player.y, "#ff5c6c", 18);
       enemies.splice(i, 1);
-      syncHud();
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 28 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
+  }
+
+  syncHud();
       if (hull <= 0) {
         endGame();
         return;
@@ -353,7 +400,14 @@ function update(dt) {
       score += Math.round(15 * zone.scoreMult);
       spawnParticles(v.x, v.y, "#ffae38", 12);
       valves.splice(i, 1);
-      syncHud();
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 28 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
+  }
+
+  syncHud();
       continue;
     }
     if (v.life <= 0) valves.splice(i, 1);
@@ -367,6 +421,13 @@ function update(dt) {
     p.vy *= 0.96;
     p.life -= dt;
     if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 28 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
   }
 
   syncHud();
@@ -628,6 +689,15 @@ function draw() {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+
+  for (const ft of floatingTexts) {
+    ctx.globalAlpha = Math.max(0, ft.life / 0.9);
+    ctx.fillStyle = ft.color;
+    ctx.font = "bold 12px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(ft.text, ft.x, ft.y);
+  }
+  ctx.globalAlpha = 1;
   ctx.restore();
 }
 
@@ -681,6 +751,8 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     fireHarpoon();
   }
+  if (e.code === "Digit1") triggerValve(-46);
+  if (e.code === "Digit2") triggerValve(46);
   if (e.code === "KeyE" && state === "playing") {
     tether.attached = !tether.attached;
     if (tether.attached) {
@@ -714,7 +786,19 @@ canvas.addEventListener("mousemove", (e) => {
   mouse.y = ((e.clientY - rect.top) / rect.height) * H;
 });
 
-canvas.addEventListener("mousedown", () => fireHarpoon());
+canvas.addEventListener("mousedown", () => {
+  if (state === "playing") {
+    if (Math.hypot(mouse.x - (autoclave.x - 46), mouse.y - autoclave.y) < 18) {
+      triggerValve(-46);
+      return;
+    }
+    if (Math.hypot(mouse.x - (autoclave.x + 46), mouse.y - autoclave.y) < 18) {
+      triggerValve(46);
+      return;
+    }
+  }
+  fireHarpoon();
+});
 
 syncHud();
 requestAnimationFrame(loop);
