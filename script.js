@@ -14,9 +14,13 @@ const overlayTitle = document.getElementById("overlayTitle");
 const overlaySubtitle = document.getElementById("overlaySubtitle");
 const menuView = document.getElementById("menuView");
 const instructionsView = document.getElementById("instructionsView");
+const endView = document.getElementById("endView");
 const startBtn = document.getElementById("startBtn");
 const instructionsBtn = document.getElementById("instructionsBtn");
 const backBtn = document.getElementById("backBtn");
+const restartBtn = document.getElementById("restartBtn");
+const nextLevelBtn = document.getElementById("nextLevelBtn");
+const menuBtn = document.getElementById("menuBtn");
 const levelBtns = document.querySelectorAll(".level-btn");
 
 const W = canvas.width;
@@ -555,12 +559,16 @@ function update(dt) {
       if (sterilization.progress >= sterilization.duration) {
         sterilization.active = false;
         sterilization.progress = 0;
-        if (selectedLevel === 1) level1Cleared = true;
         const pts = Math.round(100 * zone.scoreMult);
         score += pts;
         spawnParticles(autoclave.x, autoclave.y, "#2ee59d", 20);
         floatingTexts.push({ x: autoclave.x, y: autoclave.y + 42, text: `CYCLE COMPLETE! +${pts}`, color: "#2ee59d", life: 1.2 });
         syncHud();
+        if (selectedLevel === 1) {
+          level1Cleared = true;
+          winLevel();
+          return;
+        }
       }
     } else {
       sterilization.progress = Math.max(0, sterilization.progress - dt * 1.2);
@@ -965,9 +973,22 @@ function endGame(reason = "BOILER BREACHED") {
   state = "gameover";
   overlayTitle.textContent = reason;
   overlaySubtitle.innerHTML = `Final Score: <strong>${score}</strong> &middot; Zone: <strong>${ZONES[selectedLevel].name}</strong>`;
-  startBtn.textContent = "RESTART";
-  menuView.classList.remove("hidden");
+  menuView.classList.add("hidden");
   instructionsView.classList.add("hidden");
+  endView.classList.remove("hidden");
+  nextLevelBtn.classList.add("hidden");
+  overlay.classList.remove("hidden");
+}
+
+function winLevel() {
+  state = "gameover";
+  overlayTitle.textContent = "STAGE COMPLETE!";
+  overlaySubtitle.innerHTML = `<strong>${ZONES[selectedLevel].name}</strong> cleared! Score: <strong>${score}</strong>`;
+  menuView.classList.add("hidden");
+  instructionsView.classList.add("hidden");
+  endView.classList.remove("hidden");
+  if (selectedLevel < 3) nextLevelBtn.classList.remove("hidden");
+  else nextLevelBtn.classList.add("hidden");
   overlay.classList.remove("hidden");
 }
 
@@ -1003,6 +1024,32 @@ startBtn.addEventListener("click", () => {
   }
   state = "playing";
   overlay.classList.add("hidden");
+});
+
+restartBtn.addEventListener("click", () => {
+  resetGame();
+  state = "playing";
+  overlay.classList.add("hidden");
+});
+
+nextLevelBtn.addEventListener("click", () => {
+  if (selectedLevel < 3) selectedLevel += 1;
+  levelBtns.forEach((b) => b.classList.toggle("active", Number(b.dataset.level) === selectedLevel));
+  resetGame();
+  state = "playing";
+  overlay.classList.add("hidden");
+});
+
+menuBtn.addEventListener("click", () => {
+  state = "menu";
+  overlayTitle.textContent = "HARPOON AUTOCLAVE";
+  overlaySubtitle.textContent =
+    "Pilot your brass autoclave skiff through the cloud-seas, harpoon rogue sky-whales, and keep your boiler pressurized.";
+  startBtn.textContent = "START GAME";
+  endView.classList.add("hidden");
+  instructionsView.classList.add("hidden");
+  menuView.classList.remove("hidden");
+  overlay.classList.remove("hidden");
 });
 
 window.addEventListener("keydown", (e) => {
