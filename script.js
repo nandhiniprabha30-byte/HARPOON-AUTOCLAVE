@@ -527,7 +527,7 @@ function draw() {
     ctx.restore();
   }
 
-  // Brass Autoclave Anchor & Winch-Tether
+  // Central Autoclave Machine: Sterilization Chamber, Pressure Gauge & Steam Valves
   if (tether.attached) {
     ctx.strokeStyle = "#5ce1e6";
     ctx.lineWidth = 3;
@@ -541,17 +541,59 @@ function draw() {
 
   ctx.save();
   ctx.translate(autoclave.x, autoclave.y);
-  ctx.fillStyle = "#3a2b1c";
-  ctx.strokeStyle = "#f3c677";
+
+  // Sterilization chamber body
+  ctx.fillStyle = "#2b2118";
+  ctx.strokeStyle = "#c99746";
   ctx.lineWidth = 3;
+  ctx.fillRect(-38, -26, 76, 52);
+  ctx.strokeRect(-38, -26, 76, 52);
+
+  // Chamber viewport glow tied to steam pressure
+  const chamberColor = steam < 25 ? "#ff5c6c" : tether.attached ? "#5ce1e6" : "#ffae38";
+  ctx.fillStyle = chamberColor;
+  ctx.globalAlpha = 0.25 + (steam / 100) * 0.55;
+  ctx.fillRect(-20, -14, 40, 28);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = chamberColor;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(-20, -14, 40, 28);
+
+  // Pressure gauge dial & needle (top-center)
+  ctx.fillStyle = "#121528";
+  ctx.strokeStyle = "#f3c677";
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(0, 0, autoclave.r, 0, Math.PI * 2);
+  ctx.arc(0, -34, 12, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = tether.attached ? "#5ce1e6" : "#ffae38";
+  const needleAngle = -Math.PI * 0.8 + (steam / 100) * (Math.PI * 1.6);
+  ctx.strokeStyle = steam < 25 ? "#ff5c6c" : "#5ce1e6";
   ctx.beginPath();
-  ctx.arc(0, 0, 8, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(0, -34);
+  ctx.lineTo(Math.cos(needleAngle) * 9, -34 + Math.sin(needleAngle) * 9);
+  ctx.stroke();
+
+  // Left & right visible steam valves
+  const valveSpin = scenery.gearAngle * (tether.attached ? 2.2 : 1);
+  for (const side of [-46, 46]) {
+    ctx.save();
+    ctx.translate(side, 0);
+    ctx.rotate(valveSpin);
+    ctx.strokeStyle = "#f3c677";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-9, 0);
+    ctx.lineTo(9, 0);
+    ctx.moveTo(0, -9);
+    ctx.lineTo(0, 9);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   ctx.restore();
 
   // Player (Brass Autoclave Skiff)
