@@ -87,8 +87,11 @@ const scenery = {
 let harpoons = [];
 let enemies = [];
 let valves = [];
+let trays = [];
 let particles = [];
 let floatingTexts = [];
+let trayTimer = 0;
+let carryingTray = false;
 let clouds = Array.from({ length: 16 }, () => ({
   x: Math.random() * W,
   y: Math.random() * H,
@@ -121,8 +124,11 @@ function resetGame() {
   harpoons = [];
   enemies = [];
   valves = [];
+  trays = [];
   particles = [];
   floatingTexts = [];
+  trayTimer = 2.0;
+  carryingTray = false;
   for (let i = floatingTexts.length - 1; i >= 0; i--) {
     const ft = floatingTexts[i];
     ft.y -= 28 * dt;
@@ -189,6 +195,17 @@ function spawnValve() {
     r: 13,
     pulse: 0,
     life: 11,
+  });
+}
+
+function spawnTray() {
+  const dock = platforms[1 + Math.floor(Math.random() * (platforms.length - 1))];
+  trays.push({
+    x: dock.x + dock.w * (0.25 + Math.random() * 0.5),
+    y: dock.y - 12,
+    w: 22,
+    h: 14,
+    pulse: 0,
   });
 }
 
@@ -339,6 +356,12 @@ function update(dt) {
     valveTimer = 6.5;
   }
 
+  trayTimer -= dt;
+  if (trayTimer <= 0 && trays.length < 3) {
+    spawnTray();
+    trayTimer = 7.5;
+  }
+
   for (let i = harpoons.length - 1; i >= 0; i--) {
     const h = harpoons[i];
     h.x += h.vx * dt;
@@ -425,6 +448,31 @@ function update(dt) {
       continue;
     }
     if (v.life <= 0) valves.splice(i, 1);
+  }
+
+  for (let i = trays.length - 1; i >= 0; i--) {
+    const tr = trays[i];
+    tr.pulse += dt * 4;
+    if (!carryingTray && Math.hypot(tr.x - player.x, tr.y - player.y) < player.r + 16) {
+      if (tether.attached) {
+        carryingTray = true;
+        trays.splice(i, 1);
+        spawnParticles(tr.x, tr.y, "#f3c677", 10);
+        floatingTexts.push({ x: player.x, y: player.y - 24, text: "TRAY PICKED UP!", color: "#f3c677", life: 0.9 });
+      } else {
+        floatingTexts.push({ x: tr.x, y: tr.y - 20, text: "ATTACH TETHER (E)", color: "#ffae38", life: 0.6 });
+      }
+    }
+  }
+
+  if (carryingTray && Math.hypot(player.x - autoclave.x, player.y - autoclave.y) < 52) {
+    carryingTray = false;
+    const pts = Math.round(50 * zone.scoreMult);
+    score += pts;
+    steam = Math.min(100, steam + 20);
+    spawnParticles(autoclave.x, autoclave.y, "#2ee59d", 16);
+    floatingTexts.push({ x: autoclave.x, y: autoclave.y + 42, text: `STERILIZED! +${pts}`, color: "#2ee59d", life: 1.1 });
+    syncHud();
   }
 
   for (let i = particles.length - 1; i >= 0; i--) {
@@ -518,6 +566,20 @@ function draw() {
     ctx.strokeRect(plat.x, plat.y, plat.w, plat.h);
     ctx.fillStyle = "rgba(243, 198, 119, 0.22)";
     ctx.fillRect(plat.x, plat.y, plat.w, 4);
+  }
+
+  // Sealed trays on sky-docks
+  for (const tr of trays) {
+    ctx.save();
+    ctx.translate(tr.x, tr.y);
+    ctx.fillStyle = "#3a2b1c";
+    ctx.strokeStyle = "#f3c677";
+    ctx.lineWidth = 2;
+    ctx.fillRect(-tr.w / 2, -tr.h / 2, tr.w, tr.h);
+    ctx.strokeRect(-tr.w / 2, -tr.h / 2, tr.w, tr.h);
+    ctx.fillStyle = "#2ee59d";
+    ctx.fillRect(-4, -3, 8, 6);
+    ctx.restore();
   }
 
   for (const v of valves) {
@@ -713,6 +775,13 @@ function draw() {
     ctx.beginPath();
     ctx.arc(6, 0, 7, 0, Math.PI * 2);
     ctx.fill();
+    if (carryingTray) {
+      ctx.fillStyle = "#3a2b1c";
+      ctx.strokeStyle = "#2ee59d";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-10, -26, 20, 10);
+      ctx.strokeRect(-10, -26, 20, 10);
+    }
     ctx.restore();
   }
 
