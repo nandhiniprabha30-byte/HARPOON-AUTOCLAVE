@@ -119,6 +119,17 @@ body {
   transition: width 0.12s linear;
 }
 
+.zone-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(46, 229, 157, 0.16);
+  color: #2ee59d;
+  border: 1px solid rgba(46, 229, 157, 0.45);
+}
+
 .canvas-wrap {
   position: relative;
   width: 100%;

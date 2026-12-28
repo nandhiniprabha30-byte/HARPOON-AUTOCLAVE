@@ -4,7 +4,11 @@ const ctx = canvas.getContext("2d");
 const scoreVal = document.getElementById("scoreVal");
 const waveVal = document.getElementById("waveVal");
 const hullVal = document.getElementById("hullVal");
+const trayStatus = document.getElementById("trayStatus");
+const sterileStatus = document.getElementById("sterileStatus");
 const pressureBar = document.getElementById("pressureBar");
+const pressurePct = document.getElementById("pressurePct");
+const safeZoneBadge = document.getElementById("safeZoneBadge");
 const overlay = document.getElementById("overlay");
 const overlayTitle = document.getElementById("overlayTitle");
 const overlaySubtitle = document.getElementById("overlaySubtitle");
@@ -151,14 +155,33 @@ function syncHud() {
   scoreVal.textContent = score;
   waveVal.textContent = wave;
   hullVal.textContent = hull;
+  trayStatus.textContent = sterilization.active ? "CHAMBER" : carryingTray ? "CARRYING" : "NONE";
+  sterileStatus.textContent = sterilization.active
+    ? `${Math.round((sterilization.progress / sterilization.duration) * 100)}%`
+    : "IDLE";
+
   const pct = Math.max(0, Math.min(100, steam));
   pressureBar.style.width = `${pct}%`;
+  pressurePct.textContent = `${Math.round(pct)}%`;
+
   if (pct < 20 || pct > 80) {
     pressureBar.style.background = "linear-gradient(90deg, #ff3b4e, #ff6b6b)";
+    safeZoneBadge.textContent = pct < 20 ? "LOW" : "HIGH";
+    safeZoneBadge.style.color = "#ff5c6c";
+    safeZoneBadge.style.borderColor = "rgba(255, 92, 108, 0.5)";
+    safeZoneBadge.style.background = "rgba(255, 92, 108, 0.16)";
   } else if (pct >= 30 && pct <= 75) {
     pressureBar.style.background = "linear-gradient(90deg, #2ee59d, #5ce1e6)";
+    safeZoneBadge.textContent = "SAFE";
+    safeZoneBadge.style.color = "#2ee59d";
+    safeZoneBadge.style.borderColor = "rgba(46, 229, 157, 0.45)";
+    safeZoneBadge.style.background = "rgba(46, 229, 157, 0.16)";
   } else {
     pressureBar.style.background = "linear-gradient(90deg, #ffae38, #f3c677)";
+    safeZoneBadge.textContent = "WARN";
+    safeZoneBadge.style.color = "#ffae38";
+    safeZoneBadge.style.borderColor = "rgba(255, 174, 56, 0.45)";
+    safeZoneBadge.style.background = "rgba(255, 174, 56, 0.16)";
   }
 }
 
