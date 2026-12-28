@@ -7,15 +7,27 @@ const hullVal = document.getElementById("hullVal");
 const pressureBar = document.getElementById("pressureBar");
 const overlay = document.getElementById("overlay");
 const overlayTitle = document.getElementById("overlayTitle");
-const overlayDesc = document.getElementById("overlayDesc");
+const overlaySubtitle = document.getElementById("overlaySubtitle");
+const menuView = document.getElementById("menuView");
+const instructionsView = document.getElementById("instructionsView");
 const startBtn = document.getElementById("startBtn");
+const instructionsBtn = document.getElementById("instructionsBtn");
+const backBtn = document.getElementById("backBtn");
+const levelBtns = document.querySelectorAll(".level-btn");
 
 const W = canvas.width;
 const H = canvas.height;
 
+const ZONES = {
+  1: { name: "Cloudbank Drift", skyTop: "#1f2a48", skyBot: "#0e1528", speedMult: 1, mineChance: 0.22, scoreMult: 1 },
+  2: { name: "Aether Storm", skyTop: "#2b2147", skyBot: "#120e24", speedMult: 1.25, mineChance: 0.32, scoreMult: 1.5 },
+  3: { name: "Leviathan Spire", skyTop: "#361d32", skyBot: "#120b18", speedMult: 1.5, mineChance: 0.44, scoreMult: 2 },
+};
+
 const keys = new Set();
 const mouse = { x: W * 0.65, y: H * 0.5 };
 
+let selectedLevel = 1;
 let state = "menu"; // menu | playing | paused | gameover
 let score = 0;
 let wave = 1;
@@ -41,17 +53,18 @@ let harpoons = [];
 let enemies = [];
 let valves = [];
 let particles = [];
-let bubbles = Array.from({ length: 34 }, () => ({
+let clouds = Array.from({ length: 16 }, () => ({
   x: Math.random() * W,
   y: Math.random() * H,
-  r: 1.5 + Math.random() * 3.5,
-  speed: 18 + Math.random() * 35,
-  alpha: 0.15 + Math.random() * 0.35,
+  r: 26 + Math.random() * 44,
+  speed: 14 + Math.random() * 24,
+  alpha: 0.05 + Math.random() * 0.08,
 }));
 
 function resetGame() {
+  const zone = ZONES[selectedLevel];
   score = 0;
-  wave = 1;
+  wave = selectedLevel;
   hull = 3;
   steam = 100;
   spawnTimer = 0.6;
@@ -97,17 +110,18 @@ function spawnParticles(x, y, color, count = 10) {
 }
 
 function spawnEnemy() {
+  const zone = ZONES[selectedLevel];
   const fromRight = Math.random() < 0.78;
   const sideY = 45 + Math.random() * (H - 90);
-  const speed = 75 + wave * 14 + Math.random() * 55;
-  const isMine = Math.random() < 0.25;
+  const speed = (75 + wave * 12 + Math.random() * 45) * zone.speedMult;
+  const isMine = Math.random() < zone.mineChance;
   enemies.push({
     x: fromRight ? W + 30 : Math.random() * W,
     y: fromRight ? sideY : Math.random() < 0.5 ? -30 : H + 30,
-    r: isMine ? 18 : 16 + Math.random() * 8,
+    r: isMine ? 18 : 17 + Math.random() * 8,
     speed,
     hp: isMine ? 2 : 1,
-    kind: isMine ? "mine" : "leviathan",
+    kind: isMine ? "mine" : "skywhale",
     wobble: Math.random() * Math.PI * 2,
   });
 }
@@ -136,29 +150,27 @@ function fireHarpoon() {
   });
   steam = Math.max(0, steam - 8);
   player.cooldown = 0.22;
-  spawnParticles(player.x + Math.cos(angle) * 22, player.y + Math.sin(angle) * 22, "#38e8ff", 6);
+  spawnParticles(player.x + Math.cos(angle) * 22, player.y + Math.sin(angle) * 22, "#5ce1e6", 6);
   syncHud();
 }
 
 function update(dt) {
-  // Ambient bubbles always drift
-  for (const b of bubbles) {
-    b.y -= b.speed * dt;
-    if (b.y < -10) {
-      b.y = H + 10;
-      b.x = Math.random() * W;
+  for (const c of clouds) {
+    c.x -= c.speed * dt;
+    if (c.x < -c.r * 2) {
+      c.x = W + c.r * 2;
+      c.y = Math.random() * H;
     }
   }
 
   if (state !== "playing") return;
 
-  // Passive steam regeneration
+  const zone = ZONES[selectedLevel];
   steam = Math.min(100, steam + 7.5 * dt);
   if (player.cooldown > 0) player.cooldown -= dt;
   if (player.invuln > 0) player.invuln -= dt;
   if (shake > 0) shake = Math.max(0, shake - 28 * dt);
 
-  // Movement
   let mx = 0;
   let my = 0;
   if (keys.has("KeyW") || keys.has("ArrowUp")) my -= 1;
@@ -179,11 +191,10 @@ function update(dt) {
   player.y = Math.max(player.r + 10, Math.min(H - player.r - 10, player.y + player.vy * dt));
   player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
 
-  // Spawners
   spawnTimer -= dt;
   if (spawnTimer <= 0) {
     spawnEnemy();
-    spawnTimer = Math.max(0.45, 1.55 - wave * 0.1);
+    spawnTimer = Math.max(0.42, (1.55 - wave * 0.1) / zone.speedMult);
   }
 
   valveTimer -= dt;
@@ -192,7 +203,6 @@ function update(dt) {
     valveTimer = 6.5;
   }
 
-  // Harpoons
   for (let i = harpoons.length - 1; i >= 0; i--) {
     const h = harpoons[i];
     h.x += h.vx * dt;
@@ -203,7 +213,6 @@ function update(dt) {
     }
   }
 
-  // Enemies
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
     e.wobble += dt * 4;
@@ -211,7 +220,6 @@ function update(dt) {
     e.x += Math.cos(angle) * e.speed * dt;
     e.y += Math.sin(angle) * e.speed * dt + Math.sin(e.wobble) * 18 * dt;
 
-    // Hit by harpoon
     let destroyed = false;
     for (let j = harpoons.length - 1; j >= 0; j--) {
       const h = harpoons[j];
@@ -220,9 +228,10 @@ function update(dt) {
         e.hp -= 1;
         spawnParticles(h.x, h.y, "#ffae38", 8);
         if (e.hp <= 0) {
-          score += e.kind === "mine" ? 25 : 10;
-          wave = 1 + Math.floor(score / 120);
-          spawnParticles(e.x, e.y, e.kind === "mine" ? "#ff4d6d" : "#38e8ff", 14);
+          const basePts = e.kind === "mine" ? 25 : 10;
+          score += Math.round(basePts * zone.scoreMult);
+          wave = selectedLevel + Math.floor(score / 150);
+          spawnParticles(e.x, e.y, e.kind === "mine" ? "#ff5c6c" : "#5ce1e6", 14);
           enemies.splice(i, 1);
           destroyed = true;
           syncHud();
@@ -232,12 +241,11 @@ function update(dt) {
     }
     if (destroyed) continue;
 
-    // Collide with player
     if (player.invuln <= 0 && Math.hypot(e.x - player.x, e.y - player.y) < e.r + player.r - 3) {
       hull -= 1;
       player.invuln = 1.4;
       shake = 10;
-      spawnParticles(player.x, player.y, "#ff4d6d", 18);
+      spawnParticles(player.x, player.y, "#ff5c6c", 18);
       enemies.splice(i, 1);
       syncHud();
       if (hull <= 0) {
@@ -247,14 +255,13 @@ function update(dt) {
     }
   }
 
-  // Valves
   for (let i = valves.length - 1; i >= 0; i--) {
     const v = valves[i];
     v.pulse += dt * 4;
     v.life -= dt;
     if (Math.hypot(v.x - player.x, v.y - player.y) < v.r + player.r) {
       steam = Math.min(100, steam + 40);
-      score += 15;
+      score += Math.round(15 * zone.scoreMult);
       spawnParticles(v.x, v.y, "#ffae38", 12);
       valves.splice(i, 1);
       syncHud();
@@ -263,7 +270,6 @@ function update(dt) {
     if (v.life <= 0) valves.splice(i, 1);
   }
 
-  // Particles
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.x += p.vx * dt;
@@ -278,49 +284,34 @@ function update(dt) {
 }
 
 function draw() {
+  const zone = ZONES[selectedLevel];
   ctx.save();
   if (shake > 0) {
     ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
   }
 
-  // Deep ocean gradient
   const grad = ctx.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0, "#081c30");
-  grad.addColorStop(1, "#030912");
+  grad.addColorStop(0, zone.skyTop);
+  grad.addColorStop(1, zone.skyBot);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle grid
-  ctx.strokeStyle = "rgba(56, 232, 255, 0.04)";
-  ctx.lineWidth = 1;
-  for (let x = 0; x < W; x += 60) {
+  // Drifting cloud banks
+  for (const c of clouds) {
+    ctx.fillStyle = `rgba(243, 198, 119, ${c.alpha})`;
     ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, H);
-    ctx.stroke();
-  }
-  for (let y = 0; y < H; y += 60) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(W, y);
-    ctx.stroke();
-  }
-
-  // Bubbles
-  for (const b of bubbles) {
-    ctx.fillStyle = `rgba(180, 235, 255, ${b.alpha})`;
-    ctx.beginPath();
-    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+    ctx.arc(c.x + c.r * 0.6, c.y + 6, c.r * 0.72, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Valves
+  // Brass steam valves
   for (const v of valves) {
     const glow = 1 + Math.sin(v.pulse) * 0.15;
     ctx.save();
     ctx.translate(v.x, v.y);
     ctx.scale(glow, glow);
-    ctx.strokeStyle = "#ffae38";
+    ctx.strokeStyle = "#f3c677";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(0, 0, v.r, 0, Math.PI * 2);
@@ -339,13 +330,13 @@ function draw() {
     ctx.save();
     ctx.translate(h.x, h.y);
     ctx.rotate(h.angle);
-    ctx.strokeStyle = "#38e8ff";
+    ctx.strokeStyle = "#5ce1e6";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(-14, 0);
     ctx.lineTo(12, 0);
     ctx.stroke();
-    ctx.fillStyle = "#e6f2ff";
+    ctx.fillStyle = "#f6efe2";
     ctx.beginPath();
     ctx.moveTo(16, 0);
     ctx.lineTo(6, -5);
@@ -355,13 +346,13 @@ function draw() {
     ctx.restore();
   }
 
-  // Enemies
+  // Sky-whales & Clockwork mines
   for (const e of enemies) {
     ctx.save();
     ctx.translate(e.x, e.y);
     if (e.kind === "mine") {
-      ctx.fillStyle = "#331624";
-      ctx.strokeStyle = "#ff4d6d";
+      ctx.fillStyle = "#3a1b28";
+      ctx.strokeStyle = "#ff5c6c";
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(0, 0, e.r, 0, Math.PI * 2);
@@ -375,49 +366,52 @@ function draw() {
         ctx.stroke();
       }
     } else {
-      ctx.fillStyle = "#124e66";
-      ctx.strokeStyle = "#38e8ff";
+      // Sky-whale body + tail fin
+      ctx.fillStyle = "#264e70";
+      ctx.strokeStyle = "#5ce1e6";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(0, 0, e.r * 1.2, e.r * 0.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, e.r * 1.25, e.r * 0.78, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#ffae38";
       ctx.beginPath();
-      ctx.arc(-e.r * 0.4, -3, 3, 0, Math.PI * 2);
+      ctx.moveTo(e.r * 1.1, 0);
+      ctx.lineTo(e.r * 1.65, -8);
+      ctx.lineTo(e.r * 1.65, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#f3c677";
+      ctx.beginPath();
+      ctx.arc(-e.r * 0.45, -3, 3, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
   }
 
-  // Player (Autoclave Diving Bell)
+  // Player (Brass Autoclave Skiff)
   if (player.invuln <= 0 || Math.floor(player.invuln * 12) % 2 === 0) {
     ctx.save();
     ctx.translate(player.x, player.y);
     ctx.rotate(player.angle);
 
-    // Harpoon barrel
     ctx.fillStyle = "#c99746";
     ctx.fillRect(10, -4, 18, 8);
 
-    // Brass hull
-    ctx.fillStyle = "#1b3a57";
-    ctx.strokeStyle = "#c99746";
+    ctx.fillStyle = "#2a233d";
+    ctx.strokeStyle = "#f3c677";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(0, 0, player.r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Viewport
-    ctx.fillStyle = "#38e8ff";
+    ctx.fillStyle = "#5ce1e6";
     ctx.beginPath();
     ctx.arc(6, 0, 7, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
-  // Particles
   for (const p of particles) {
     ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
     ctx.fillStyle = p.color;
@@ -431,9 +425,11 @@ function draw() {
 
 function endGame() {
   state = "gameover";
-  overlayTitle.textContent = "HULL BREACHED";
-  overlayDesc.innerHTML = `Final Score: <strong>${score}</strong> &middot; Depth Reached: <strong>${wave}</strong>`;
+  overlayTitle.textContent = "BOILER BREACHED";
+  overlaySubtitle.innerHTML = `Final Score: <strong>${score}</strong> &middot; Zone: <strong>${ZONES[selectedLevel].name}</strong>`;
   startBtn.textContent = "DIVE AGAIN";
+  menuView.classList.remove("hidden");
+  instructionsView.classList.add("hidden");
   overlay.classList.remove("hidden");
 }
 
@@ -444,6 +440,24 @@ function loop(ts) {
   draw();
   requestAnimationFrame(loop);
 }
+
+levelBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    levelBtns.forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    selectedLevel = Number(btn.dataset.level);
+  });
+});
+
+instructionsBtn.addEventListener("click", () => {
+  menuView.classList.add("hidden");
+  instructionsView.classList.remove("hidden");
+});
+
+backBtn.addEventListener("click", () => {
+  instructionsView.classList.add("hidden");
+  menuView.classList.remove("hidden");
+});
 
 startBtn.addEventListener("click", () => {
   if (state === "menu" || state === "gameover") {
@@ -463,8 +477,10 @@ window.addEventListener("keydown", (e) => {
     if (state === "playing") {
       state = "paused";
       overlayTitle.textContent = "PAUSED";
-      overlayDesc.textContent = "Autoclave pressure held. Click below to resume your dive.";
+      overlaySubtitle.textContent = "Autoclave pressure held. Click Start Game to resume.";
       startBtn.textContent = "RESUME";
+      menuView.classList.remove("hidden");
+      instructionsView.classList.add("hidden");
       overlay.classList.remove("hidden");
     } else {
       state = "playing";

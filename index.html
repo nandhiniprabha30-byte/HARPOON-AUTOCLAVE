@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Harpoon Autoclave — Deep-Sea Arcade</title>
+  <title>Harpoon Autoclave — Sky-Whale Steampunk Adventure</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="game-shell">
     <header class="hud-bar">
       <div class="brand">
-        <span class="brand-badge">MK-IV</span>
+        <span class="brand-badge">AIRSHIP MK-IV</span>
         <h1>HARPOON AUTOCLAVE</h1>
       </div>
       <div class="stats">
@@ -19,7 +19,7 @@
           <span id="scoreVal" class="value">0</span>
         </div>
         <div class="stat-pill">
-          <span class="label">DEPTH</span>
+          <span class="label">ZONE</span>
           <span id="waveVal" class="value">1</span>
         </div>
         <div class="stat-pill">
@@ -40,20 +40,57 @@
 
       <div id="overlay" class="overlay">
         <div class="overlay-card">
-          <p class="eyebrow">DEEP-SEA STEAM RIG</p>
+          <div class="rivets" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <p class="eyebrow">SKY-WHALE STEAMPUNK ADVENTURE</p>
           <h2 id="overlayTitle">HARPOON AUTOCLAVE</h2>
-          <p id="overlayDesc">
-            Move with <strong>WASD / Arrow Keys</strong>, aim with your <strong>Mouse</strong>, and
-            <strong>Click / Space</strong> to fire pressurized harpoons.
-            Catch glowing <strong>Steam Valves</strong> to recharge pressure!
+          <p id="overlaySubtitle" class="subtitle">
+            Pilot your brass autoclave skiff through the cloud-seas, harpoon rogue sky-whales, and keep your boiler pressurized.
           </p>
-          <button id="startBtn" class="btn-primary">DIVE IN</button>
+
+          <!-- Main Menu View -->
+          <div id="menuView" class="menu-view">
+            <div class="level-select">
+              <span class="section-label">SELECT SKY ZONE</span>
+              <div class="level-cards">
+                <button class="level-btn active" data-level="1">
+                  <strong>I. Cloudbank Drift</strong>
+                  <span>Calm winds &middot; Standard</span>
+                </button>
+                <button class="level-btn" data-level="2">
+                  <strong>II. Aether Storm</strong>
+                  <span>Faster whales &middot; +50% Score</span>
+                </button>
+                <button class="level-btn" data-level="3">
+                  <strong>III. Leviathan Spire</strong>
+                  <span>Dense mines &middot; 2x Score</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="menu-actions">
+              <button id="startBtn" class="btn-primary">START GAME</button>
+              <button id="instructionsBtn" class="btn-secondary">INSTRUCTIONS</button>
+            </div>
+          </div>
+
+          <!-- Instructions View -->
+          <div id="instructionsView" class="instructions-view hidden">
+            <ul class="instructions-list">
+              <li><strong>Pilot Skiff:</strong> <code>WASD</code> or <code>Arrow Keys</code> to steer through the clouds.</li>
+              <li><strong>Aim &amp; Fire:</strong> Aim with <code>Mouse</code>, <code>Click</code> or <code>Space</code> to launch steam harpoons.</li>
+              <li><strong>Manage Steam:</strong> Firing consumes boiler pressure; collect glowing <strong>Brass Valves</strong> to recharge +40% steam.</li>
+              <li><strong>Hazards:</strong> Dodge <strong>Sky-Whales</strong> (1 hit) and <strong>Clockwork Mines</strong> (2 hits). Press <code>P</code> to pause.</li>
+            </ul>
+            <button id="backBtn" class="btn-secondary">BACK TO TITLE</button>
+          </div>
         </div>
       </div>
     </main>
 
     <footer class="controls-hint">
-      <span>WASD / Arrows: Move</span>
+      <span>WASD / Arrows: Steer</span>
       <span>Mouse: Aim</span>
       <span>Click / Space: Fire Harpoon</span>
       <span>P: Pause</span>
