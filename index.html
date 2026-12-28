@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Harpoon Autoclave — Deep-Sea Arcade</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <header class="hud-bar">
+      <div class="brand">
+        <span class="brand-badge">MK-IV</span>
+        <h1>HARPOON AUTOCLAVE</h1>
+      </div>
+      <div class="stats">
+        <div class="stat-pill">
+          <span class="label">SCORE</span>
+          <span id="scoreVal" class="value">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="label">DEPTH</span>
+          <span id="waveVal" class="value">1</span>
+        </div>
+        <div class="stat-pill">
+          <span class="label">HULL</span>
+          <span id="hullVal" class="value">3</span>
+        </div>
+        <div class="stat-pill pressure-pill">
+          <span class="label">STEAM</span>
+          <div class="pressure-track">
+            <div id="pressureBar" class="pressure-fill"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="canvas-wrap">
+      <canvas id="gameCanvas" width="900" height="560"></canvas>
+
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <p class="eyebrow">DEEP-SEA STEAM RIG</p>
+          <h2 id="overlayTitle">HARPOON AUTOCLAVE</h2>
+          <p id="overlayDesc">
+            Move with <strong>WASD / Arrow Keys</strong>, aim with your <strong>Mouse</strong>, and
+            <strong>Click / Space</strong> to fire pressurized harpoons.
+            Catch glowing <strong>Steam Valves</strong> to recharge pressure!
+          </p>
+          <button id="startBtn" class="btn-primary">DIVE IN</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="controls-hint">
+      <span>WASD / Arrows: Move</span>
+      <span>Mouse: Aim</span>
+      <span>Click / Space: Fire Harpoon</span>
+      <span>P: Pause</span>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

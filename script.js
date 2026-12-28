@@ -1,0 +1,487 @@
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const scoreVal = document.getElementById("scoreVal");
+const waveVal = document.getElementById("waveVal");
+const hullVal = document.getElementById("hullVal");
+const pressureBar = document.getElementById("pressureBar");
+const overlay = document.getElementById("overlay");
+const overlayTitle = document.getElementById("overlayTitle");
+const overlayDesc = document.getElementById("overlayDesc");
+const startBtn = document.getElementById("startBtn");
+
+const W = canvas.width;
+const H = canvas.height;
+
+const keys = new Set();
+const mouse = { x: W * 0.65, y: H * 0.5 };
+
+let state = "menu"; // menu | playing | paused | gameover
+let score = 0;
+let wave = 1;
+let hull = 3;
+let steam = 100;
+let lastTime = 0;
+let spawnTimer = 0;
+let valveTimer = 0;
+let shake = 0;
+
+const player = {
+  x: 160,
+  y: H / 2,
+  vx: 0,
+  vy: 0,
+  r: 20,
+  angle: 0,
+  invuln: 0,
+  cooldown: 0,
+};
+
+let harpoons = [];
+let enemies = [];
+let valves = [];
+let particles = [];
+let bubbles = Array.from({ length: 34 }, () => ({
+  x: Math.random() * W,
+  y: Math.random() * H,
+  r: 1.5 + Math.random() * 3.5,
+  speed: 18 + Math.random() * 35,
+  alpha: 0.15 + Math.random() * 0.35,
+}));
+
+function resetGame() {
+  score = 0;
+  wave = 1;
+  hull = 3;
+  steam = 100;
+  spawnTimer = 0.6;
+  valveTimer = 4.5;
+  shake = 0;
+
+  player.x = 160;
+  player.y = H / 2;
+  player.vx = 0;
+  player.vy = 0;
+  player.invuln = 0;
+  player.cooldown = 0;
+
+  harpoons = [];
+  enemies = [];
+  valves = [];
+  particles = [];
+  syncHud();
+}
+
+function syncHud() {
+  scoreVal.textContent = score;
+  waveVal.textContent = wave;
+  hullVal.textContent = hull;
+  pressureBar.style.width = `${Math.max(0, Math.min(100, steam))}%`;
+}
+
+function spawnParticles(x, y, color, count = 10) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 40 + Math.random() * 140;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp,
+      life: 0.4 + Math.random() * 0.35,
+      maxLife: 0.75,
+      r: 2 + Math.random() * 3,
+      color,
+    });
+  }
+}
+
+function spawnEnemy() {
+  const fromRight = Math.random() < 0.78;
+  const sideY = 45 + Math.random() * (H - 90);
+  const speed = 75 + wave * 14 + Math.random() * 55;
+  const isMine = Math.random() < 0.25;
+  enemies.push({
+    x: fromRight ? W + 30 : Math.random() * W,
+    y: fromRight ? sideY : Math.random() < 0.5 ? -30 : H + 30,
+    r: isMine ? 18 : 16 + Math.random() * 8,
+    speed,
+    hp: isMine ? 2 : 1,
+    kind: isMine ? "mine" : "leviathan",
+    wobble: Math.random() * Math.PI * 2,
+  });
+}
+
+function spawnValve() {
+  valves.push({
+    x: 90 + Math.random() * (W - 180),
+    y: 70 + Math.random() * (H - 140),
+    r: 13,
+    pulse: 0,
+    life: 11,
+  });
+}
+
+function fireHarpoon() {
+  if (state !== "playing" || player.cooldown > 0 || steam < 8) return;
+  const angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+  const speed = 620;
+  harpoons.push({
+    x: player.x + Math.cos(angle) * 24,
+    y: player.y + Math.sin(angle) * 24,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    angle,
+    life: 1.5,
+  });
+  steam = Math.max(0, steam - 8);
+  player.cooldown = 0.22;
+  spawnParticles(player.x + Math.cos(angle) * 22, player.y + Math.sin(angle) * 22, "#38e8ff", 6);
+  syncHud();
+}
+
+function update(dt) {
+  // Ambient bubbles always drift
+  for (const b of bubbles) {
+    b.y -= b.speed * dt;
+    if (b.y < -10) {
+      b.y = H + 10;
+      b.x = Math.random() * W;
+    }
+  }
+
+  if (state !== "playing") return;
+
+  // Passive steam regeneration
+  steam = Math.min(100, steam + 7.5 * dt);
+  if (player.cooldown > 0) player.cooldown -= dt;
+  if (player.invuln > 0) player.invuln -= dt;
+  if (shake > 0) shake = Math.max(0, shake - 28 * dt);
+
+  // Movement
+  let mx = 0;
+  let my = 0;
+  if (keys.has("KeyW") || keys.has("ArrowUp")) my -= 1;
+  if (keys.has("KeyS") || keys.has("ArrowDown")) my += 1;
+  if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
+  if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;
+
+  if (mx !== 0 || my !== 0) {
+    const len = Math.hypot(mx, my);
+    mx /= len;
+    my /= len;
+  }
+
+  const accel = 260;
+  player.vx += (mx * accel - player.vx) * Math.min(1, dt * 8);
+  player.vy += (my * accel - player.vy) * Math.min(1, dt * 8);
+  player.x = Math.max(player.r + 10, Math.min(W - player.r - 10, player.x + player.vx * dt));
+  player.y = Math.max(player.r + 10, Math.min(H - player.r - 10, player.y + player.vy * dt));
+  player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+
+  // Spawners
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) {
+    spawnEnemy();
+    spawnTimer = Math.max(0.45, 1.55 - wave * 0.1);
+  }
+
+  valveTimer -= dt;
+  if (valveTimer <= 0) {
+    spawnValve();
+    valveTimer = 6.5;
+  }
+
+  // Harpoons
+  for (let i = harpoons.length - 1; i >= 0; i--) {
+    const h = harpoons[i];
+    h.x += h.vx * dt;
+    h.y += h.vy * dt;
+    h.life -= dt;
+    if (h.life <= 0 || h.x < -40 || h.x > W + 40 || h.y < -40 || h.y > H + 40) {
+      harpoons.splice(i, 1);
+    }
+  }
+
+  // Enemies
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    e.wobble += dt * 4;
+    const angle = Math.atan2(player.y - e.y, player.x - e.x);
+    e.x += Math.cos(angle) * e.speed * dt;
+    e.y += Math.sin(angle) * e.speed * dt + Math.sin(e.wobble) * 18 * dt;
+
+    // Hit by harpoon
+    let destroyed = false;
+    for (let j = harpoons.length - 1; j >= 0; j--) {
+      const h = harpoons[j];
+      if (Math.hypot(e.x - h.x, e.y - h.y) < e.r + 8) {
+        harpoons.splice(j, 1);
+        e.hp -= 1;
+        spawnParticles(h.x, h.y, "#ffae38", 8);
+        if (e.hp <= 0) {
+          score += e.kind === "mine" ? 25 : 10;
+          wave = 1 + Math.floor(score / 120);
+          spawnParticles(e.x, e.y, e.kind === "mine" ? "#ff4d6d" : "#38e8ff", 14);
+          enemies.splice(i, 1);
+          destroyed = true;
+          syncHud();
+        }
+        break;
+      }
+    }
+    if (destroyed) continue;
+
+    // Collide with player
+    if (player.invuln <= 0 && Math.hypot(e.x - player.x, e.y - player.y) < e.r + player.r - 3) {
+      hull -= 1;
+      player.invuln = 1.4;
+      shake = 10;
+      spawnParticles(player.x, player.y, "#ff4d6d", 18);
+      enemies.splice(i, 1);
+      syncHud();
+      if (hull <= 0) {
+        endGame();
+        return;
+      }
+    }
+  }
+
+  // Valves
+  for (let i = valves.length - 1; i >= 0; i--) {
+    const v = valves[i];
+    v.pulse += dt * 4;
+    v.life -= dt;
+    if (Math.hypot(v.x - player.x, v.y - player.y) < v.r + player.r) {
+      steam = Math.min(100, steam + 40);
+      score += 15;
+      spawnParticles(v.x, v.y, "#ffae38", 12);
+      valves.splice(i, 1);
+      syncHud();
+      continue;
+    }
+    if (v.life <= 0) valves.splice(i, 1);
+  }
+
+  // Particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vx *= 0.96;
+    p.vy *= 0.96;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  syncHud();
+}
+
+function draw() {
+  ctx.save();
+  if (shake > 0) {
+    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  }
+
+  // Deep ocean gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, "#081c30");
+  grad.addColorStop(1, "#030912");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle grid
+  ctx.strokeStyle = "rgba(56, 232, 255, 0.04)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 60) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
+  }
+  for (let y = 0; y < H; y += 60) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+
+  // Bubbles
+  for (const b of bubbles) {
+    ctx.fillStyle = `rgba(180, 235, 255, ${b.alpha})`;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Valves
+  for (const v of valves) {
+    const glow = 1 + Math.sin(v.pulse) * 0.15;
+    ctx.save();
+    ctx.translate(v.x, v.y);
+    ctx.scale(glow, glow);
+    ctx.strokeStyle = "#ffae38";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, v.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-v.r, 0);
+    ctx.lineTo(v.r, 0);
+    ctx.moveTo(0, -v.r);
+    ctx.lineTo(0, v.r);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Harpoons
+  for (const h of harpoons) {
+    ctx.save();
+    ctx.translate(h.x, h.y);
+    ctx.rotate(h.angle);
+    ctx.strokeStyle = "#38e8ff";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-14, 0);
+    ctx.lineTo(12, 0);
+    ctx.stroke();
+    ctx.fillStyle = "#e6f2ff";
+    ctx.beginPath();
+    ctx.moveTo(16, 0);
+    ctx.lineTo(6, -5);
+    ctx.lineTo(6, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Enemies
+  for (const e of enemies) {
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    if (e.kind === "mine") {
+      ctx.fillStyle = "#331624";
+      ctx.strokeStyle = "#ff4d6d";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, e.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * e.r, Math.sin(a) * e.r);
+        ctx.lineTo(Math.cos(a) * (e.r + 6), Math.sin(a) * (e.r + 6));
+        ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = "#124e66";
+      ctx.strokeStyle = "#38e8ff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, e.r * 1.2, e.r * 0.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffae38";
+      ctx.beginPath();
+      ctx.arc(-e.r * 0.4, -3, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Player (Autoclave Diving Bell)
+  if (player.invuln <= 0 || Math.floor(player.invuln * 12) % 2 === 0) {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.angle);
+
+    // Harpoon barrel
+    ctx.fillStyle = "#c99746";
+    ctx.fillRect(10, -4, 18, 8);
+
+    // Brass hull
+    ctx.fillStyle = "#1b3a57";
+    ctx.strokeStyle = "#c99746";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, player.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Viewport
+    ctx.fillStyle = "#38e8ff";
+    ctx.beginPath();
+    ctx.arc(6, 0, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Particles
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function endGame() {
+  state = "gameover";
+  overlayTitle.textContent = "HULL BREACHED";
+  overlayDesc.innerHTML = `Final Score: <strong>${score}</strong> &middot; Depth Reached: <strong>${wave}</strong>`;
+  startBtn.textContent = "DIVE AGAIN";
+  overlay.classList.remove("hidden");
+}
+
+function loop(ts) {
+  const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0);
+  lastTime = ts;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+startBtn.addEventListener("click", () => {
+  if (state === "menu" || state === "gameover") {
+    resetGame();
+  }
+  state = "playing";
+  overlay.classList.add("hidden");
+});
+
+window.addEventListener("keydown", (e) => {
+  keys.add(e.code);
+  if (e.code === "Space") {
+    e.preventDefault();
+    fireHarpoon();
+  }
+  if (e.code === "KeyP" && (state === "playing" || state === "paused")) {
+    if (state === "playing") {
+      state = "paused";
+      overlayTitle.textContent = "PAUSED";
+      overlayDesc.textContent = "Autoclave pressure held. Click below to resume your dive.";
+      startBtn.textContent = "RESUME";
+      overlay.classList.remove("hidden");
+    } else {
+      state = "playing";
+      overlay.classList.add("hidden");
+    }
+  }
+});
+
+window.addEventListener("keyup", (e) => keys.delete(e.code));
+
+canvas.addEventListener("mousemove", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = ((e.clientX - rect.left) / rect.width) * W;
+  mouse.y = ((e.clientY - rect.top) / rect.height) * H;
+});
+
+canvas.addEventListener("mousedown", () => fireHarpoon());
+
+syncHud();
+requestAnimationFrame(loop);
