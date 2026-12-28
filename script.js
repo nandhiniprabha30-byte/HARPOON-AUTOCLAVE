@@ -100,8 +100,17 @@ let valves = [];
 let trays = [];
 let particles = [];
 let floatingTexts = [];
+let pathHistory = [];
+let elapsed = 0;
 let trayTimer = 0;
 let carryingTray = false;
+
+const shadowHazard = {
+  active: false,
+  x: 160,
+  y: H - 80,
+  r: 17,
+};
 let clouds = Array.from({ length: 16 }, () => ({
   x: Math.random() * W,
   y: Math.random() * H,
@@ -139,8 +148,11 @@ function resetGame() {
   trays = [];
   particles = [];
   floatingTexts = [];
+  pathHistory = [];
+  elapsed = 0;
   trayTimer = 2.0;
   carryingTray = false;
+  shadowHazard.active = false;
   for (let i = floatingTexts.length - 1; i >= 0; i--) {
     const ft = floatingTexts[i];
     ft.y -= 28 * dt;
@@ -295,6 +307,7 @@ function update(dt) {
   if (state !== "playing") return;
 
   const zone = ZONES[selectedLevel];
+  elapsed += dt;
   steam = Math.min(100, steam + (tether.attached ? 10.5 : 7.5) * dt);
   if (steam >= 99) {
     steam = 85;
@@ -374,6 +387,29 @@ function update(dt) {
   }
 
   player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+
+  // Record player path and update 3-second delayed trailing shadow hazard
+  pathHistory.push({ x: player.x, y: player.y, t: elapsed });
+  const targetTime = elapsed - 3.0;
+  while (pathHistory.length > 1 && pathHistory[1].t <= targetTime) {
+    pathHistory.shift();
+  }
+  if (elapsed >= 3.0 && pathHistory.length > 0) {
+    shadowHazard.active = true;
+    shadowHazard.x = pathHistory[0].x;
+    shadowHazard.y = pathHistory[0].y;
+    if (player.invuln <= 0 && Math.hypot(shadowHazard.x - player.x, shadowHazard.y - player.y) < shadowHazard.r + player.r - 4) {
+      hull -= 1;
+      player.invuln = 1.4;
+      shake = 10;
+      spawnParticles(player.x, player.y, "#b84dff", 18);
+      syncHud();
+      if (hull <= 0) {
+        endGame();
+        return;
+      }
+    }
+  }
 
   spawnTimer -= dt;
   if (spawnTimer <= 0) {
@@ -816,6 +852,34 @@ function draw() {
   }
 
   ctx.restore();
+
+  // Trailing shadow hazard (3-second delayed path)
+  if (shadowHazard.active) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(184, 77, 255, 0.25)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let i = 0; i < Math.min(pathHistory.length, 24); i += 2) {
+      const pt = pathHistory[i];
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.stroke();
+
+    ctx.translate(shadowHazard.x, shadowHazard.y);
+    ctx.fillStyle = "rgba(25, 10, 38, 0.88)";
+    ctx.strokeStyle = "#b84dff";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, shadowHazard.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ff3b4e";
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   // Player (Brass Autoclave Skiff)
   if (player.invuln <= 0 || Math.floor(player.invuln * 12) % 2 === 0) {
