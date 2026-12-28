@@ -63,6 +63,18 @@ const platforms = [
   { x: 530, y: H - 355, w: 175, h: 20, gear: true },
 ];
 
+const autoclave = {
+  x: W / 2,
+  y: 68,
+  r: 22,
+};
+
+const tether = {
+  attached: false,
+  length: 0,
+  maxLength: 320,
+};
+
 const scenery = {
   gearAngle: 0,
   islands: [
@@ -101,6 +113,9 @@ function resetGame() {
   player.invuln = 0;
   player.cooldown = 0;
   player.onGround = false;
+
+  tether.attached = false;
+  tether.length = 0;
 
   harpoons = [];
   enemies = [];
@@ -208,6 +223,24 @@ function update(dt) {
   }
 
   player.vy += GRAVITY * dt;
+
+  // Winch-tether pendulum constraint to autoclave
+  if (tether.attached) {
+    const dx = player.x - autoclave.x;
+    const dy = player.y - autoclave.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    if (dist > tether.length) {
+      const nx = dx / dist;
+      const ny = dy / dist;
+      player.x = autoclave.x + nx * tether.length;
+      player.y = autoclave.y + ny * tether.length;
+      const radialVel = player.vx * nx + player.vy * ny;
+      if (radialVel > 0) {
+        player.vx -= radialVel * nx;
+        player.vy -= radialVel * ny;
+      }
+    }
+  }
 
   // Horizontal movement & side platform collisions
   player.x = Math.max(player.r + 10, Math.min(W - player.r - 10, player.x + player.vx * dt));
@@ -494,6 +527,33 @@ function draw() {
     ctx.restore();
   }
 
+  // Brass Autoclave Anchor & Winch-Tether
+  if (tether.attached) {
+    ctx.strokeStyle = "#5ce1e6";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(autoclave.x, autoclave.y);
+    ctx.lineTo(player.x, player.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  ctx.save();
+  ctx.translate(autoclave.x, autoclave.y);
+  ctx.fillStyle = "#3a2b1c";
+  ctx.strokeStyle = "#f3c677";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, autoclave.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = tether.attached ? "#5ce1e6" : "#ffae38";
+  ctx.beginPath();
+  ctx.arc(0, 0, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
   // Player (Brass Autoclave Skiff)
   if (player.invuln <= 0 || Math.floor(player.invuln * 12) % 2 === 0) {
     ctx.save();
@@ -578,6 +638,15 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Space") {
     e.preventDefault();
     fireHarpoon();
+  }
+  if (e.code === "KeyE" && state === "playing") {
+    tether.attached = !tether.attached;
+    if (tether.attached) {
+      tether.length = Math.min(tether.maxLength, Math.max(90, Math.hypot(player.x - autoclave.x, player.y - autoclave.y)));
+      spawnParticles(player.x, player.y, "#5ce1e6", 8);
+    } else {
+      spawnParticles(player.x, player.y, "#f3c677", 6);
+    }
   }
   if (e.code === "KeyP" && (state === "playing" || state === "paused")) {
     if (state === "playing") {
