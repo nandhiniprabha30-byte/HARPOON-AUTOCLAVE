@@ -401,11 +401,12 @@ function update(dt) {
     if (player.invuln <= 0 && Math.hypot(shadowHazard.x - player.x, shadowHazard.y - player.y) < shadowHazard.r + player.r - 4) {
       hull -= 1;
       player.invuln = 1.4;
-      shake = 10;
-      spawnParticles(player.x, player.y, "#b84dff", 18);
+      shake = 12;
+      spawnParticles(player.x, player.y, "#b84dff", 20);
+      floatingTexts.push({ x: player.x, y: player.y - 26, text: "SHADOW HIT! -1 HULL", color: "#ff3b4e", life: 1.0 });
       syncHud();
       if (hull <= 0) {
-        endGame();
+        endGame("CONSUMED BY SHADOW");
         return;
       }
     }
@@ -932,11 +933,11 @@ function draw() {
   ctx.restore();
 }
 
-function endGame() {
+function endGame(reason = "BOILER BREACHED") {
   state = "gameover";
-  overlayTitle.textContent = "BOILER BREACHED";
+  overlayTitle.textContent = reason;
   overlaySubtitle.innerHTML = `Final Score: <strong>${score}</strong> &middot; Zone: <strong>${ZONES[selectedLevel].name}</strong>`;
-  startBtn.textContent = "DIVE AGAIN";
+  startBtn.textContent = "RESTART";
   menuView.classList.remove("hidden");
   instructionsView.classList.add("hidden");
   overlay.classList.remove("hidden");
