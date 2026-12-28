@@ -104,6 +104,7 @@ let pathHistory = [];
 let elapsed = 0;
 let trayTimer = 0;
 let carryingTray = false;
+let level1Cleared = false;
 
 const shadowHazard = {
   active: false,
@@ -150,9 +151,13 @@ function resetGame() {
   floatingTexts = [];
   pathHistory = [];
   elapsed = 0;
-  trayTimer = 2.0;
+  trayTimer = selectedLevel === 1 ? 999 : 2.0;
   carryingTray = false;
+  level1Cleared = false;
   shadowHazard.active = false;
+  if (selectedLevel === 1) {
+    trays.push({ x: 200, y: H - 155 - 12, w: 22, h: 14, pulse: 0 });
+  }
   for (let i = floatingTexts.length - 1; i >= 0; i--) {
     const ft = floatingTexts[i];
     ft.y -= 28 * dt;
@@ -388,26 +393,28 @@ function update(dt) {
 
   player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
 
-  // Record player path and update 3-second delayed trailing shadow hazard
-  pathHistory.push({ x: player.x, y: player.y, t: elapsed });
-  const targetTime = elapsed - 3.0;
-  while (pathHistory.length > 1 && pathHistory[1].t <= targetTime) {
-    pathHistory.shift();
-  }
-  if (elapsed >= 3.0 && pathHistory.length > 0) {
-    shadowHazard.active = true;
-    shadowHazard.x = pathHistory[0].x;
-    shadowHazard.y = pathHistory[0].y;
-    if (player.invuln <= 0 && Math.hypot(shadowHazard.x - player.x, shadowHazard.y - player.y) < shadowHazard.r + player.r - 4) {
-      hull -= 1;
-      player.invuln = 1.4;
-      shake = 12;
-      spawnParticles(player.x, player.y, "#b84dff", 20);
-      floatingTexts.push({ x: player.x, y: player.y - 26, text: "SHADOW HIT! -1 HULL", color: "#ff3b4e", life: 1.0 });
-      syncHud();
-      if (hull <= 0) {
-        endGame("CONSUMED BY SHADOW");
-        return;
+  // Record player path and update 3-second delayed trailing shadow hazard (Zones 2 & 3)
+  if (selectedLevel > 1) {
+    pathHistory.push({ x: player.x, y: player.y, t: elapsed });
+    const targetTime = elapsed - 3.0;
+    while (pathHistory.length > 1 && pathHistory[1].t <= targetTime) {
+      pathHistory.shift();
+    }
+    if (elapsed >= 3.0 && pathHistory.length > 0) {
+      shadowHazard.active = true;
+      shadowHazard.x = pathHistory[0].x;
+      shadowHazard.y = pathHistory[0].y;
+      if (player.invuln <= 0 && Math.hypot(shadowHazard.x - player.x, shadowHazard.y - player.y) < shadowHazard.r + player.r - 4) {
+        hull -= 1;
+        player.invuln = 1.4;
+        shake = 12;
+        spawnParticles(player.x, player.y, "#b84dff", 20);
+        floatingTexts.push({ x: player.x, y: player.y - 26, text: "SHADOW HIT! -1 HULL", color: "#ff3b4e", life: 1.0 });
+        syncHud();
+        if (hull <= 0) {
+          endGame("CONSUMED BY SHADOW");
+          return;
+        }
       }
     }
   }
@@ -548,6 +555,7 @@ function update(dt) {
       if (sterilization.progress >= sterilization.duration) {
         sterilization.active = false;
         sterilization.progress = 0;
+        if (selectedLevel === 1) level1Cleared = true;
         const pts = Math.round(100 * zone.scoreMult);
         score += pts;
         spawnParticles(autoclave.x, autoclave.y, "#2ee59d", 20);
@@ -930,6 +938,26 @@ function draw() {
     ctx.fillText(ft.text, ft.x, ft.y);
   }
   ctx.globalAlpha = 1;
+
+  // Level 1 guided starter prompt
+  if (state === "playing" && selectedLevel === 1) {
+    let guide = "GUIDED STAGE: First, press [E] to attach your Winch-Tether";
+    if (level1Cleared) guide = "STARTER COMPLETE! Keep sterilizing or try Zone II / III";
+    else if (sterilization.active) guide = "STEP 3: Keep Steam in 30-75% ([1] Pressurize / [2] Vent)";
+    else if (carryingTray) guide = "STEP 3: Return to the Autoclave Chamber to sterilize";
+    else if (tether.attached) guide = "STEP 2: Jump to the dock and collect the Sealed Tray";
+
+    ctx.fillStyle = "rgba(11, 14, 26, 0.78)";
+    ctx.fillRect(W / 2 - 230, 10, 460, 26);
+    ctx.strokeStyle = "rgba(243, 198, 119, 0.55)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(W / 2 - 230, 10, 460, 26);
+    ctx.fillStyle = "#f3c677";
+    ctx.font = "bold 12px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(guide, W / 2, 27);
+  }
+
   ctx.restore();
 }
 
