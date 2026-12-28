@@ -137,7 +137,15 @@ function syncHud() {
   scoreVal.textContent = score;
   waveVal.textContent = wave;
   hullVal.textContent = hull;
-  pressureBar.style.width = `${Math.max(0, Math.min(100, steam))}%`;
+  const pct = Math.max(0, Math.min(100, steam));
+  pressureBar.style.width = `${pct}%`;
+  if (pct < 20 || pct > 80) {
+    pressureBar.style.background = "linear-gradient(90deg, #ff3b4e, #ff6b6b)";
+  } else if (pct >= 30 && pct <= 75) {
+    pressureBar.style.background = "linear-gradient(90deg, #2ee59d, #5ce1e6)";
+  } else {
+    pressureBar.style.background = "linear-gradient(90deg, #ffae38, #f3c677)";
+  }
 }
 
 function spawnParticles(x, y, color, count = 10) {
@@ -239,7 +247,13 @@ function update(dt) {
   if (state !== "playing") return;
 
   const zone = ZONES[selectedLevel];
-  steam = Math.min(100, steam + 7.5 * dt);
+  steam = Math.min(100, steam + (tether.attached ? 10.5 : 7.5) * dt);
+  if (steam >= 99) {
+    steam = 85;
+    shake = 6;
+    spawnParticles(autoclave.x, autoclave.y - 34, "#ff3b4e", 14);
+    floatingTexts.push({ x: autoclave.x, y: autoclave.y - 50, text: "OVERPRESSURE!", color: "#ff3b4e", life: 1.0 });
+  }
   if (player.cooldown > 0) player.cooldown -= dt;
   if (player.invuln > 0) player.invuln -= dt;
   if (shake > 0) shake = Math.max(0, shake - 28 * dt);
@@ -620,19 +634,40 @@ function draw() {
   ctx.lineWidth = 1.5;
   ctx.strokeRect(-20, -14, 40, 28);
 
-  // Pressure gauge dial & needle (top-center)
+  // Pressure gauge dial, safe band (30-75%), red warning zones (<20%, >80%) & needle
   ctx.fillStyle = "#121528";
   ctx.strokeStyle = "#f3c677";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(0, -34, 12, 0, Math.PI * 2);
+  ctx.arc(0, -34, 14, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  const needleAngle = -Math.PI * 0.8 + (steam / 100) * (Math.PI * 1.6);
-  ctx.strokeStyle = steam < 25 ? "#ff5c6c" : "#5ce1e6";
+
+  const startA = -Math.PI * 0.8;
+  const spanA = Math.PI * 1.6;
+  // Red underpressure zone (<20%)
+  ctx.strokeStyle = "#ff3b4e";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(0, -34, 11, startA, startA + spanA * 0.2);
+  ctx.stroke();
+  // Safe pressure band (30%-75%)
+  ctx.strokeStyle = "#2ee59d";
+  ctx.beginPath();
+  ctx.arc(0, -34, 11, startA + spanA * 0.3, startA + spanA * 0.75);
+  ctx.stroke();
+  // Red overpressure zone (>80%)
+  ctx.strokeStyle = "#ff3b4e";
+  ctx.beginPath();
+  ctx.arc(0, -34, 11, startA + spanA * 0.8, startA + spanA);
+  ctx.stroke();
+
+  const needleAngle = startA + (steam / 100) * spanA;
+  ctx.strokeStyle = steam < 20 || steam > 80 ? "#ff3b4e" : "#5ce1e6";
+  ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(0, -34);
-  ctx.lineTo(Math.cos(needleAngle) * 9, -34 + Math.sin(needleAngle) * 9);
+  ctx.lineTo(Math.cos(needleAngle) * 10, -34 + Math.sin(needleAngle) * 10);
   ctx.stroke();
 
   // Left & right visible steam valves
