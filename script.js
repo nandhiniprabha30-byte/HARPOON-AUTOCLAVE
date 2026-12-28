@@ -55,13 +55,22 @@ const player = {
 };
 
 const platforms = [
-  { x: 0, y: H - 36, w: W, h: 36 }, // Main cloud-deck floor
-  { x: 110, y: H - 150, w: 180, h: 18 },
-  { x: 370, y: H - 230, w: 190, h: 18 },
-  { x: 640, y: H - 165, w: 180, h: 18 },
-  { x: 220, y: H - 330, w: 170, h: 18 },
-  { x: 540, y: H - 350, w: 170, h: 18 },
+  { x: 0, y: H - 36, w: W, h: 36, dock: true }, // Main cloud-deck dock
+  { x: 95, y: H - 155, w: 195, h: 20, gear: true },
+  { x: 360, y: H - 235, w: 200, h: 20, pipe: true },
+  { x: 630, y: H - 165, w: 195, h: 20, gear: true },
+  { x: 205, y: H - 335, w: 175, h: 20, pipe: true },
+  { x: 530, y: H - 355, w: 175, h: 20, gear: true },
 ];
+
+const scenery = {
+  gearAngle: 0,
+  islands: [
+    { x: 130, y: 120, w: 130, h: 26 },
+    { x: 460, y: 95, w: 160, h: 30 },
+    { x: 740, y: 135, w: 110, h: 22 },
+  ],
+};
 
 let harpoons = [];
 let enemies = [];
@@ -170,6 +179,7 @@ function fireHarpoon() {
 }
 
 function update(dt) {
+  scenery.gearAngle += dt * 1.4;
   for (const c of clouds) {
     c.x -= c.speed * dt;
     if (c.x < -c.r * 2) {
@@ -199,20 +209,38 @@ function update(dt) {
 
   player.vy += GRAVITY * dt;
 
-  // Horizontal movement
+  // Horizontal movement & side platform collisions
   player.x = Math.max(player.r + 10, Math.min(W - player.r - 10, player.x + player.vx * dt));
+  for (const plat of platforms) {
+    if (player.y + player.r > plat.y + 4 && player.y - player.r < plat.y + plat.h - 4) {
+      if (player.vx > 0 && player.x + player.r > plat.x && player.x - player.r < plat.x) {
+        player.x = plat.x - player.r;
+        player.vx = 0;
+      } else if (player.vx < 0 && player.x - player.r < plat.x + plat.w && player.x + player.r > plat.x + plat.w) {
+        player.x = plat.x + plat.w + player.r;
+        player.vx = 0;
+      }
+    }
+  }
 
-  // Vertical movement & platform collisions
+  // Vertical movement & top/bottom platform collisions
   const prevBottom = player.y + player.r;
-  player.y += player.vy * dt;
+  const prevTop = player.y - player.r;
+  player.y = Math.max(player.r + 6, player.y + player.vy * dt);
   player.onGround = false;
 
   for (const plat of platforms) {
-    const withinX = player.x + player.r * 0.7 > plat.x && player.x - player.r * 0.7 < plat.x + plat.w;
-    if (withinX && player.vy >= 0 && prevBottom <= plat.y + 6 && player.y + player.r >= plat.y) {
+    const withinX = player.x + player.r * 0.72 > plat.x && player.x - player.r * 0.72 < plat.x + plat.w;
+    if (!withinX) continue;
+    if (player.vy >= 0 && prevBottom <= plat.y + 8 && player.y + player.r >= plat.y) {
       player.y = plat.y - player.r;
       player.vy = 0;
       player.onGround = true;
+      break;
+    }
+    if (player.vy < 0 && prevTop >= plat.y + plat.h - 8 && player.y - player.r <= plat.y + plat.h) {
+      player.y = plat.y + plat.h + player.r;
+      player.vy = 0;
       break;
     }
   }
@@ -324,6 +352,20 @@ function draw() {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
+  // Background scenery: distant floating islands
+  for (const isl of scenery.islands) {
+    ctx.fillStyle = "rgba(18, 22, 42, 0.75)";
+    ctx.beginPath();
+    ctx.moveTo(isl.x, isl.y);
+    ctx.lineTo(isl.x + isl.w, isl.y);
+    ctx.lineTo(isl.x + isl.w * 0.72, isl.y + isl.h);
+    ctx.lineTo(isl.x + isl.w * 0.28, isl.y + isl.h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(243, 198, 119, 0.12)";
+    ctx.fillRect(isl.x + 8, isl.y - 6, 12, 6);
+  }
+
   // Drifting cloud banks
   for (const c of clouds) {
     ctx.fillStyle = `rgba(243, 198, 119, ${c.alpha})`;
@@ -333,14 +375,40 @@ function draw() {
     ctx.fill();
   }
 
-  // Brass steam valves
+  // Floating sky-whale cloud docks & steampunk machinery
   for (const plat of platforms) {
+    if (plat.gear) {
+      ctx.save();
+      ctx.translate(plat.x + 22, plat.y + plat.h + 8);
+      ctx.rotate(scenery.gearAngle);
+      ctx.strokeStyle = "rgba(201, 151, 70, 0.65)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let t = 0; t < 6; t++) {
+        const a = (t * Math.PI) / 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 10, Math.sin(a) * 10);
+        ctx.lineTo(Math.cos(a) * 16, Math.sin(a) * 16);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (plat.pipe) {
+      ctx.fillStyle = "#4d3826";
+      ctx.strokeStyle = "#c99746";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(plat.x + plat.w - 28, plat.y - 18, 14, 18);
+      ctx.strokeRect(plat.x + plat.w - 28, plat.y - 18, 14, 18);
+    }
+
     ctx.fillStyle = "#261f38";
     ctx.strokeStyle = "#c99746";
     ctx.lineWidth = 2;
     ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
     ctx.strokeRect(plat.x, plat.y, plat.w, plat.h);
-    ctx.fillStyle = "rgba(243, 198, 119, 0.2)";
+    ctx.fillStyle = "rgba(243, 198, 119, 0.22)";
     ctx.fillRect(plat.x, plat.y, plat.w, 4);
   }
 
